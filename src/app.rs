@@ -54,6 +54,12 @@ pub(crate) struct App {
 impl App {
     pub(crate) fn new(config: Config, theme: Theme) -> Self {
         let preview = config.picker.preview;
+        let source_filter = config
+            .picker
+            .initial_filter
+            .as_deref()
+            .and_then(Source::from_config)
+            .filter(|source| config.sources.enabled(source));
         Self {
             config,
             theme,
@@ -63,7 +69,7 @@ impl App {
             selected: 0,
             query: String::new(),
             input_mode: InputMode::Normal,
-            source_filter: None,
+            source_filter,
             preview,
             path_to_workspaces: HashMap::new(),
             navigator_snapshot: NavigatorSnapshot::load(),
@@ -1066,6 +1072,28 @@ mod tests {
         assert_eq!(app.source_filter, Some(Source::Workspace));
         app.cycle_filter();
         assert_eq!(app.source_filter, Some(Source::Project));
+    }
+
+    #[test]
+    fn initial_filter_starts_with_enabled_configured_source() {
+        let start = |config: &str| {
+            App::new(
+                toml::from_str(config).unwrap(),
+                Theme::load(None, None, false),
+            )
+            .source_filter
+        };
+
+        assert_eq!(
+            start("[picker]\ninitial_filter = \"agents\""),
+            Some(Source::Agent)
+        );
+        assert_eq!(
+            start("[picker]\ninitial_filter = \"agent\"\n[sources]\nagents = false"),
+            None
+        );
+        assert_eq!(start("[picker]\ninitial_filter = \"nope\""), None);
+        assert_eq!(start(""), None);
     }
 
     #[test]

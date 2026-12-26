@@ -49,6 +49,8 @@ pub(crate) struct PickerConfig {
     pub(crate) agent_sort: String,
     #[serde(default = "yes")]
     pub(crate) preview: bool,
+    #[serde(default)]
+    pub(crate) initial_filter: Option<String>,
     #[serde(default = "yes")]
     pub(crate) detailed_rows: bool,
     #[serde(default = "yes")]
@@ -272,6 +274,7 @@ impl Default for PickerConfig {
             source_priority_boost: default_source_priority_boost(),
             agent_sort: default_agent_sort(),
             preview: true,
+            initial_filter: None,
             detailed_rows: true,
             check_updates: true,
             directory_template: None,

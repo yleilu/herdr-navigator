@@ -223,6 +223,7 @@ source_order = ["workspace", "agent", "project", "session", "zoxide", "root", "s
 source_priority_boost = 5
 agent_sort = "herdr" # herdr | priority | spaces
 preview = true
+# initial_filter = "agent" # source filter on open
 detailed_rows = true # source-aware Herdr-style result rows
 check_updates = true # daily background release check
 # directory_template = "default.toml" # Herdr Plus project file
@@ -261,6 +262,7 @@ max_depth = 3
 
 Useful config surfaces:
 
+- `picker.initial_filter` opens Navigator with one source filter, for example `"agent"` for the agent view with `agent_sort`. It accepts `source_order` names; unknown or disabled sources open unfiltered.
 - `picker.detailed_rows` enables source-aware rows: right-aligned metadata for most sources and a full-path second line only for zoxide/root.
 - `picker.check_updates` checks GitHub releases in the background at most daily and shows `↑ vX.Y.Z available · F5 update`; press `F5`, confirm, and Navigator installs that release through Herdr. Failures stay silent until an update is requested.
 - `picker.prefix_workspace_labels` defaults to `true` and prefixes newly created workspace labels with `project:` or `dir:`. Set it to `false` for plain labels; Navigator still persists the workspace kind.
