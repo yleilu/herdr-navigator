@@ -149,7 +149,7 @@ Structured search narrows large result sets:
 /dotfiles        # cwd/path
 ```
 
-Set `vim_mode = true` for normal-mode `j`/`k`, source keys, and `/` search. All source shortcuts can be remapped through `[picker.filter_keys]`.
+Set `vim_mode = true` for normal-mode `j`/`k`, source keys, and `/` search. All source shortcuts can be remapped through `[picker.filter_keys]`, and normal-mode keys through `[picker.vim_keys]`.
 
 ## Power moves
 
@@ -267,6 +267,7 @@ Useful config surfaces:
 - `picker.directory_template = "default.toml"` reuses that Herdr Plus project file from its `projects/` config directory. `Enter` keeps normal reuse/create behavior. `picker.directory_template_key` defaults to `alt-enter` and also accepts Ctrl forms such as `ctrl-g`; the shortcut always applies all template tabs, panes, labels, and commands using the selected directory instead of the template's `working_dir`, creating the workspace or appending fresh template tabs.
 - `[notifications]` can disable notifications entirely or use Herdr's default sounds, no sound, or a custom audio file.
 - `[picker.filter_keys]` remaps source shortcuts.
+- `[picker.vim_keys]` sets one plain normal-mode key per action when `vim_mode = true`: `back`, `up`, `down`, `open`, `search`, `cycle_filter`, `delete_char`, `delete_word`, `clear`, `close_workspace`, `mark`, `preview`, `help`, `open_template`, `update`. `up`, `down`, and `search` replace `k`, `j`, and `/`; other actions keep their default keys. A configured key wins over default Vim keys and source letters, for example `back = "q"` closes while `Ctrl-Q` still filters quick actions; if two actions share a key, the earlier action in that list wins. `?` always opens help, so a Vim key set to `?` has no effect; Ctrl forms are ignored.
 - `[[agent_aliases]]` adds memorable search terms without renaming Herdr panes.
 - `[sessions]` controls local sessions and manual remote targets.
 - `[theme]` can select a supported Navigator palette with `theme.name`. With `inherit_herdr = true`, Navigator uses Herdr's configured palette when `theme.name` is unset. If Navigator selects the base palette, inherited Herdr `[theme.custom]` tokens are applied next, then Navigator `[theme.custom]` tokens win. Missing or invalid inherited config falls back to Catppuccin; disabled inheritance with no Navigator name falls back to One Light.

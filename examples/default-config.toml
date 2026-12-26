@@ -63,6 +63,18 @@ vim_filter_search = false
 # [picker.filter_keys]
 # server = "ctrl-g"
 
+# Optional: Vim normal-mode keys, one plain character per action. Ctrl forms are ignored,
+# and `?` always opens help, so a Vim key set to "?" has no effect.
+# Actions: back, up, down, open, search, cycle_filter, delete_char, delete_word, clear,
+# close_workspace, mark, preview, help, open_template, update.
+# up/down/search replace k/j and /; a configured key wins over a default Vim or source key.
+# [picker.vim_keys]
+# down = "j"
+# up = "k"
+# search = "/"
+# back = "q"
+# mark = "b"
+
 [notifications]
 # Show Navigator success/error notifications.
 enabled = true

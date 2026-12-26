@@ -112,17 +112,30 @@ impl Keybind {
     pub(crate) fn compact_hint(&self, app: &App) -> Option<(String, &'static str)> {
         let label = self.compact_label?;
         let key = match &self.command {
-            Command::MoveDown if app.config.picker.vim_mode => "j/k".into(),
+            Command::MoveDown if app.config.picker.vim_mode => {
+                let up = keybindings(app)
+                    .into_iter()
+                    .find(|binding| binding.command == Command::MoveUp)
+                    .and_then(|binding| binding.vim_label());
+                match (self.vim_label(), up) {
+                    (Some(down), Some(up)) => format!("{down}/{up}"),
+                    _ => "↑/↓".into(),
+                }
+            }
             Command::MoveDown => "↑/↓".into(),
-            Command::Filter(_) if app.config.picker.vim_mode => self
-                .keys
-                .iter()
-                .find(|spec| matches!(spec.scope, Scope::VimNormal))
-                .map(|spec| spec.label.clone())
-                .unwrap_or_else(|| self.key_label(app)),
+            Command::Filter(_) if app.config.picker.vim_mode => {
+                self.vim_label().unwrap_or_else(|| self.key_label(app))
+            }
             _ => self.key_label(app),
         };
         Some((key, label))
+    }
+
+    fn vim_label(&self) -> Option<String> {
+        self.keys
+            .iter()
+            .find(|spec| matches!(spec.scope, Scope::VimNormal))
+            .map(|spec| spec.label.clone())
     }
 }
 
@@ -157,6 +170,71 @@ fn vim_key(code: KeyCode, label: impl Into<String>) -> KeySpec {
         modifiers: KeyModifiers::NONE,
         label: label.into(),
         scope: Scope::VimNormal,
+    }
+}
+
+fn vim_key_name(command: &Command) -> Option<&'static str> {
+    match command {
+        Command::Back => Some("back"),
+        Command::Open => Some("open"),
+        Command::OpenTemplate => Some("open_template"),
+        Command::MoveUp => Some("up"),
+        Command::MoveDown => Some("down"),
+        Command::StartSearch => Some("search"),
+        Command::CycleFilter => Some("cycle_filter"),
+        Command::DeleteChar => Some("delete_char"),
+        Command::DeleteWord => Some("delete_word"),
+        Command::Clear => Some("clear"),
+        Command::CloseWorkspace => Some("close_workspace"),
+        Command::ToggleMark => Some("mark"),
+        Command::TogglePreview => Some("preview"),
+        Command::ToggleHelp => Some("help"),
+        Command::Update => Some("update"),
+        Command::Filter(_) => None,
+    }
+}
+
+fn parse_vim_key(value: &str) -> Option<char> {
+    let mut chars = value.trim().chars();
+    let ch = chars.next()?;
+    // `?` always opens help.
+    (chars.next().is_none() && !ch.is_control() && ch != '?').then_some(ch)
+}
+
+fn apply_vim_keys(app: &App, bindings: &mut [Keybind]) {
+    let mut custom: Vec<(usize, char)> = Vec::new();
+    for (index, binding) in bindings.iter().enumerate() {
+        let Some(key_char) = vim_key_name(&binding.command)
+            .and_then(|name| app.config.picker.vim_keys.get(name))
+            .and_then(|value| parse_vim_key(value))
+        else {
+            continue;
+        };
+        if !custom.iter().any(|(_, used)| *used == key_char) {
+            custom.push((index, key_char));
+        }
+    }
+    for (index, binding) in bindings.iter_mut().enumerate() {
+        let own = custom
+            .iter()
+            .find_map(|(custom_index, key_char)| (*custom_index == index).then_some(*key_char));
+        binding.keys.retain(|spec| {
+            !matches!(spec.scope, Scope::VimNormal)
+                || (own.is_none() && !custom.iter().any(|(_, c)| spec.code == KeyCode::Char(*c)))
+        });
+        let Some(key_char) = own else {
+            continue;
+        };
+        binding
+            .keys
+            .push(vim_key(KeyCode::Char(key_char), key_char.to_string()));
+        // Terminals send upper-case letters and most symbols with Shift.
+        if !key_char.is_ascii_lowercase() && !key_char.is_ascii_digit() {
+            binding.keys.push(KeySpec {
+                modifiers: KeyModifiers::SHIFT,
+                ..vim_key(KeyCode::Char(key_char), key_char.to_string())
+            });
+        }
     }
 }
 
@@ -333,6 +411,7 @@ pub(crate) fn keybindings(app: &App) -> Vec<Keybind> {
             None,
         ));
     }
+    apply_vim_keys(app, &mut bindings);
     bindings
 }
 

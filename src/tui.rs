@@ -1339,6 +1339,134 @@ mod tests {
     }
 
     #[test]
+    fn vim_keys_replace_default_motion_and_search_keys() {
+        let mut app = App::new(Config::default(), Theme::load(None, None, false));
+        app.config.picker.vim_mode = true;
+        app.config.picker.vim_keys = [("down", "n"), ("search", "s"), ("up", "ctrl-k")]
+            .map(|(action, key)| (action.into(), key.into()))
+            .into();
+        app.entries = vec![
+            entry(Source::Workspace, "one"),
+            entry(Source::Workspace, "two"),
+        ];
+        app.apply_filter();
+
+        handle_key(&mut app, key(KeyCode::Char('j')));
+        assert_eq!(app.selected, 0);
+        handle_key(&mut app, key(KeyCode::Char('n')));
+        assert_eq!(app.selected, 1);
+        // An invalid value keeps the default key.
+        handle_key(&mut app, key(KeyCode::Char('k')));
+        assert_eq!(app.selected, 0);
+
+        handle_key(&mut app, key(KeyCode::Char('/')));
+        assert_eq!(app.input_mode, InputMode::Normal);
+        handle_key(&mut app, key(KeyCode::Char('s')));
+        assert_eq!(app.input_mode, InputMode::Search);
+
+        handle_key(&mut app, key(KeyCode::Char('n')));
+        assert_eq!(app.query, "n");
+    }
+
+    #[test]
+    fn vim_keys_add_normal_keys_beside_default_chords() {
+        let mut app = App::new(Config::default(), Theme::load(None, None, false));
+        app.config.picker.vim_mode = true;
+        app.config.picker.vim_keys = [("preview", "v"), ("back", "Q")]
+            .map(|(action, key)| (action.into(), key.into()))
+            .into();
+        app.preview = false;
+
+        handle_key(&mut app, key(KeyCode::Char('v')));
+        assert!(app.preview);
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL),
+        );
+        assert!(!app.preview);
+        assert!(matches!(
+            handle_key(
+                &mut app,
+                KeyEvent::new(KeyCode::Char('Q'), KeyModifiers::SHIFT)
+            ),
+            Action::Quit
+        ));
+        assert!(matches!(
+            handle_key(&mut app, key(KeyCode::Esc)),
+            Action::Quit
+        ));
+
+        app.config.picker.vim_mode = false;
+        handle_key(&mut app, key(KeyCode::Char('v')));
+        assert!(!app.preview);
+        assert_eq!(app.query, "v");
+    }
+
+    #[test]
+    fn vim_key_overrides_default_filter_letter() {
+        let mut app = App::new(Config::default(), Theme::load(None, None, false));
+        app.config.picker.vim_mode = true;
+        app.config.picker.vim_keys = [("back", "q")]
+            .map(|(action, key)| (action.into(), key.into()))
+            .into();
+
+        assert!(matches!(
+            handle_key(&mut app, key(KeyCode::Char('q'))),
+            Action::Quit
+        ));
+        assert_eq!(app.source_filter, None);
+
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL),
+        );
+        assert_eq!(app.source_filter, Some(Source::QuickAction));
+        handle_key(&mut app, key(KeyCode::Char('a')));
+        assert_eq!(app.source_filter, Some(Source::Agent));
+    }
+
+    #[test]
+    fn duplicate_vim_key_goes_to_the_earlier_registry_action() {
+        let mut app = App::new(Config::default(), Theme::load(None, None, false));
+        app.config.picker.vim_mode = true;
+        app.config.picker.vim_keys = [("preview", "x"), ("back", "x")]
+            .map(|(action, key)| (action.into(), key.into()))
+            .into();
+        app.preview = false;
+
+        assert!(matches!(
+            handle_key(&mut app, key(KeyCode::Char('x'))),
+            Action::Quit
+        ));
+        assert!(!app.preview);
+        let preview = keybindings(&app)
+            .into_iter()
+            .find(|binding| binding.command == Command::TogglePreview)
+            .unwrap();
+        assert_eq!(preview.key_label(&app), "⌃O");
+    }
+
+    #[test]
+    fn question_mark_vim_key_is_ignored_and_keeps_help() {
+        let mut app = App::new(Config::default(), Theme::load(None, None, false));
+        app.config.picker.vim_mode = true;
+        app.config.picker.vim_keys = [("back", "?"), ("preview", "v")]
+            .map(|(action, key)| (action.into(), key.into()))
+            .into();
+
+        assert!(matches!(
+            handle_key(&mut app, key(KeyCode::Char('?'))),
+            Action::Continue
+        ));
+        assert_eq!(app.input_mode, InputMode::Help);
+        handle_key(&mut app, key(KeyCode::Esc));
+        assert_eq!(app.input_mode, InputMode::Normal);
+        app.preview = false;
+        handle_key(&mut app, key(KeyCode::Char('v')));
+        assert!(app.preview);
+    }
+
+    #[test]
     fn vim_filter_search_starts_search_after_source_key() {
         let mut app = App::new(Config::default(), Theme::load(None, None, false));
         app.config.picker.vim_mode = true;
@@ -1451,6 +1579,37 @@ mod tests {
         assert!(text.contains("a agent"));
         assert!(text.contains("z zoxide"));
         assert!(!text.contains("k move up"));
+    }
+
+    #[test]
+    fn help_and_footer_show_configured_vim_keys() {
+        let mut app = App::new(Config::default(), Theme::load(None, None, false));
+        app.config.picker.vim_mode = true;
+        app.config.picker.vim_keys = [("back", "q"), ("down", "n"), ("up", "e")]
+            .map(|(action, key)| (action.into(), key.into()))
+            .into();
+        let backend = TestBackend::new(110, 20);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal
+            .draw(|f| {
+                draw(f, &app);
+            })
+            .unwrap();
+        let text = buffer_text(&terminal);
+
+        assert!(text.contains("n/e up/down"));
+        assert!(text.contains("⌃Q quick"));
+        assert!(!text.contains("j/k"));
+
+        handle_key(&mut app, key(KeyCode::Char('?')));
+        terminal
+            .draw(|f| {
+                draw(f, &app);
+            })
+            .unwrap();
+        let text = buffer_text(&terminal);
+        assert!(text.contains("Esc/⌃C/q"));
+        assert!(text.contains("↓/n"));
     }
 
     #[test]

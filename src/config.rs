@@ -63,6 +63,8 @@ pub(crate) struct PickerConfig {
     pub(crate) vim_filter_search: bool,
     #[serde(default)]
     pub(crate) filter_keys: HashMap<String, String>,
+    #[serde(default)]
+    pub(crate) vim_keys: HashMap<String, String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -277,6 +279,7 @@ impl Default for PickerConfig {
             vim_mode: false,
             vim_filter_search: false,
             filter_keys: HashMap::new(),
+            vim_keys: HashMap::new(),
         }
     }
 }
@@ -652,6 +655,29 @@ mod tests {
             Some(Source::Agent)
         );
         assert_eq!(config.picker.filter_key(&Source::Server), Some('g'));
+    }
+
+    #[test]
+    fn vim_keys_default_empty_and_accept_action_names() {
+        assert!(Config::default().picker.vim_keys.is_empty());
+
+        let config: Config = toml::from_str(
+            r#"
+            [picker.vim_keys]
+            back = "q"
+            down = "n"
+            "#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            config.picker.vim_keys.get("back").map(String::as_str),
+            Some("q")
+        );
+        assert_eq!(
+            config.picker.vim_keys.get("down").map(String::as_str),
+            Some("n")
+        );
     }
 
     #[test]
